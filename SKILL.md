@@ -1,96 +1,79 @@
 ---
 name: autoware-dev
 description: >-
-  Assists with Autoware autonomous driving development, debugging, and navigation.
-  Use this skill whenever the user works with Autoware, ROS 2 autonomous driving,
-  perception/planning/control/localization modules, colcon builds, ament_cmake,
-  autoware_cmake, launch files, component interfaces, agnocast, NDT scan matcher,
-  EKF localizer, behavior velocity planner, trajectory planning, point cloud processing,
-  TensorRT inference, lanelet2 maps, autoware_core, autoware_universe, or autoware_msgs.
-  Even if the user doesn't say "Autoware" explicitly, trigger when the context involves
-  ROS 2 autonomous driving packages with the autoware_ prefix.
+  Develop, build, run, and debug Autoware, the open-source ROS 2 autonomous driving stack.
+  Use this skill whenever the user works with autoware_core, autoware_universe, autoware_launch,
+  autoware_msgs, or any package with the autoware_ prefix: creating or changing a node, launch file,
+  or parameter; colcon, rosdep, vcs import, CUDA or TensorRT build errors; the planning simulator,
+  logging simulator, or rosbag replay; a vehicle that does not engage or stops unexpectedly; NDT or
+  EKF localization, LiDAR perception, behavior planning, trajectory, control, diagnostics, or MRM
+  problems; CycloneDDS or QoS problems; Agnocast; AD API; lanelet2 maps; or a pull request to
+  autowarefoundation. Also use it when the user does not say "Autoware" but the topics, packages, or
+  logs are from it.
 ---
 
-# Autoware Development & Debugging
+# Autoware Development and Debugging
 
-## Quick Start
+Checked against Autoware 2.1.1. Where `main` is different, the text says so. Autoware changes fast: packages move between repositories, and parameters are renamed. **If this skill and the workspace disagree, the workspace is right.**
 
-| Goal | Go to |
-|------|-------|
-| Create a new package | [Creating a Package](#creating-a-package) then [references/development-guide.md](references/development-guide.md) for full templates |
-| Debug a build or runtime issue | [Debugging Quick Reference](#debugging-quick-reference) then [references/debugging-guide.md](references/debugging-guide.md) for details |
-| Understand the system architecture | [Architecture](#architecture) then [references/architecture.md](references/architecture.md) for deep dive |
-| Implement or modify a node | [references/development-guide.md](references/development-guide.md) |
-| Write tests | [references/development-guide.md § Testing](references/development-guide.md#testing) |
+## Where to look
 
-## Architecture
+| Task | Read |
+|---|---|
+| Install, build, update, Docker, simulators, rosbag replay | [setup-and-simulation.md](references/setup-and-simulation.md) |
+| Something fails, stops, is slow, or gives a wrong result | [debugging-guide.md](references/debugging-guide.md) |
+| Write or change a node, parameters, launch files, tests, or a PR | [development-guide.md](references/development-guide.md) |
+| Find which package, topic, or interface does what | [architecture.md](references/architecture.md) |
+| Start a new package | Copy [templates/autoware_my_package](templates/autoware_my_package). It compiles and passes its tests |
 
-Autoware is a three-tier autonomous driving stack on ROS 2:
+## First, look at the workspace
 
-- **autoware** (meta-repo) — workspace definition, version pinning via `.repos` files
-- **autoware_core** — stable, production-quality packages
-- **autoware_universe** — experimental, community-contributed packages
-- **agnocast** (optional) — zero-copy IPC middleware with kernel-level shared memory
-
-Data flows through a pipeline: **Sensing → Perception → Planning → Control**, with Localization and Map feeding into the pipeline at multiple points.
-
-Key message types between stages:
-
-| From → To | Message | Topic |
-|-----------|---------|-------|
-| Perception → Planning | `PredictedObjects` | `/perception/object_recognition/objects` |
-| Planning → Control | `Trajectory` | `/planning/trajectory` |
-| Control → Vehicle | `Control` | `/control/command/control_cmd` |
-| Localization → All | `Odometry` | `/localization/kinematic_state` |
-| Map → Planning | `LaneletMapBin` | `/map/vector_map` |
-
-All inter-module interfaces are defined in `autoware_component_interface_specs` with standardized topic names, message types, and QoS. VOLATILE for real-time streams, TRANSIENT_LOCAL for persistent data. See [references/architecture.md](references/architecture.md) for the full interface table, module breakdown, Agnocast details, and dependency graph.
-
-## Creating a Package
-
-Every Autoware package follows this structure. For copy-paste templates, see [references/development-guide.md](references/development-guide.md).
-
-**Checklist:**
-
-1. **CMakeLists.txt** — `find_package(autoware_cmake REQUIRED)` then `autoware_package()` which sets C++17, `-Werror`, and auto-finds deps from package.xml
-2. **package.xml** — Format 3, always include `ament_cmake_auto` and `autoware_cmake` as buildtool deps
-3. **Node class** — Inherit `rclcpp::Node`, use `InterProcessPollingSubscriber` for decoupled input polling, timer-driven processing
-4. **Component registration** — `RCLCPP_COMPONENTS_REGISTER_NODE()` at end of .cpp, plus `rclcpp_components_register_node()` in CMake
-5. **Launch file** (XML) — Load param YAML with `<param from="..."/>`, remap `~/input/*` and `~/output/*` topics
-6. **Config YAML** — Under `/**:` → `ros__parameters:`
-7. **Tests** — `ament_auto_add_gtest` in CMake, use `autoware_test_utils` helpers
-
-**Naming:** packages `autoware_*`, topics `~/input/*` and `~/output/*`, classes `PascalCaseNode`, namespaces `autoware::package_name`
-
-## Debugging Quick Reference
-
-| Symptom | Likely Cause | First Step |
-|---------|-------------|------------|
-| CMake "package NOT found" | Missing dep or stale build | `rosdep install --from-paths src` |
-| "CUDA::cudart not found" | CUDA/TensorRT path issue | Check `nvcc --version`, CMAKE_PREFIX_PATH |
-| Topic not receiving data | QoS mismatch | `ros2 topic info /topic -v` |
-| "parameter must be initialized" | Missing param in config | Check launch file loads YAML |
-| "failed to create domain" | DDS participant limit | Set `MaxAutoParticipantIndex=1000` in cyclonedds.xml |
-| Node crashes on empty input | Missing null guard | Add `if (msg->data.empty()) return;` |
-| NDT huge latency | Pipeline bottleneck | Check per-stage timestamps |
-| TensorRT engine fails | GPU arch mismatch | Rebuild engine on target hardware |
-
-**Key diagnostic commands:**
 ```bash
-ros2 topic list / info -v / hz / echo    # Topic debugging
-ros2 node info /node_name                 # Node connections
-ros2 param list /node_name                # Parameters
-ros2 run tf2_tools view_frames            # TF tree
-colcon build --packages-select <pkg>      # Rebuild one package
-rosdep check --from-paths src             # Dependency check
+ls repositories/ *.repos 2>/dev/null          # which layout, so which release
+git describe --tags --always; echo $ROS_DISTRO
+vcs status src | grep -B1 -A5 modified        # local changes that you must keep
+colcon list | grep <name>                     # where a package really is
 ```
 
-For detailed diagnosis by category (build, runtime, perception, planning, localization, system), see [references/debugging-guide.md](references/debugging-guide.md).
+## Facts that save the most time
 
-## Conventions
+1. **The parameters used at runtime are in `autoware_launch`,** not in the `config/` directory of the node package. Edit the wrong file and nothing changes. Check with `ros2 param get`.
+2. **Always build with `-DCMAKE_BUILD_TYPE=Release`** (or `RelWithDebInfo`). Without it, nodes are so slow that localization does not converge, and there is no error message.
+3. **`git checkout` in `autoware` does not change `src/`.** Run `vcs import src < repositories/autoware.repos` after it.
+4. **"Autonomous mode is not available" is a diagnostics question.** Print the diagnostic graph and follow the failed units down. Do not start in the planner code.
+5. **Find the first error in the log.** In a component container, one crashed node stops all the others.
+6. **Take topic names from the running system** (`ros2 topic list`) or from the launch files. For some topics, the name in the interface specification is not the name used at runtime.
 
-- **C++17** enforced by `autoware_cmake`, compiler flags: `-Wall -Wextra -Wpedantic -Werror`
-- **Formatting:** clang-format, clang-tidy, `autoware_lint_common`
-- **License:** Apache 2.0
-- **Commits:** `feat:`, `fix:`, `refactor:`, `docs:`, `test:` prefixes
-- **Build:** `colcon build --symlink-install`, test with `colcon test --packages-select <pkg>`
+## Quick diagnosis
+
+| Symptom | First check |
+|---|---|
+| Package or message header not found | `src/` does not match the `.repos` file. Then `rosdep install` |
+| `failed to create domain` | `<ParticipantIndex>none</ParticipantIndex>` in `cyclonedds.xml` |
+| Topic has no data | `ros2 topic info -v`: publisher count, then QoS of both sides |
+| Point clouds are lost, small topics work | Kernel buffers and `cyclonedds.xml` |
+| `Statically typed parameter ... must be initialized` | The YAML file in `autoware_launch` is older than the node |
+| Does not engage | `/api/operation_mode/state`, then the diagnostic graph |
+| Stops for no visible reason | `/api/fail_safe/mrm_state`, then `/api/planning/velocity_factors` |
+| Localization does not converge | Build type, then `scan_matching_status` in `/diagnostics` |
+| `process has died, exit code -11` | Core dump and `gdb`. Look for an empty cloud, path, or vector |
+| First start of an ML node takes minutes | TensorRT builds its engine. Wait |
+
+## Rules for code
+
+- Copy the pattern of a similar node in the same component before you invent one.
+- Put the algorithm in a class without ROS, and keep the node thin. Then unit tests are simple.
+- `declare_parameter<T>("name")` has no default value. Add the parameter to the YAML file and to the JSON schema.
+- Handle empty clouds, empty paths, missing TF, and old data. All of them occur in normal operation.
+- Never hide a planning or localization fault by publishing old data.
+- Run `pre-commit run -a` and `colcon test --packages-select <pkg>` before you say that the work is complete.
+
+## Rules for agents
+
+Autoware has an [AI contribution policy](https://docs.autoware.org/main/contributing/ai-contribution-policy/). For work that goes upstream:
+
+- The human must read and understand every line, and must answer the review.
+- The PR description must say how AI was used and what was really tested.
+- Do not open PRs or issues, or post comments, without the human. Do not add your own `Signed-off-by` or `Co-authored-by`.
+
+Some actions need the permission of the user first: the Ansible playbook (it changes drivers and system packages), `sysctl`, deletion of anything in `src/`, and **any command that can move a real vehicle**. The service calls in this skill are for simulators.

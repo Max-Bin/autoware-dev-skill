@@ -1,0 +1,4 @@
+/**:
+  ros__parameters:
+    max_deceleration: 2.5
+    update_rate: 10.0

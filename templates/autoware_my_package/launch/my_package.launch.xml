@@ -1,0 +1,9 @@
+<launch>
+  <arg name="param_file" default="$(find-pkg-share autoware_my_package)/config/my_package.param.yaml"/>
+
+  <node pkg="autoware_my_package" exec="autoware_my_package_node" name="my_package" output="screen">
+    <param from="$(var param_file)"/>
+    <remap from="~/input/odometry" to="/localization/kinematic_state"/>
+    <remap from="~/output/stop_distance" to="/my_package/stop_distance"/>
+  </node>
+</launch>

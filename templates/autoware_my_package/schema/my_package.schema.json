@@ -1,0 +1,40 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Parameters for My Package Node",
+  "type": "object",
+  "definitions": {
+    "my_package": {
+      "type": "object",
+      "properties": {
+        "max_deceleration": {
+          "type": "number",
+          "description": "Deceleration used to compute the stop distance [m/s^2]",
+          "default": 2.5,
+          "exclusiveMinimum": 0.0
+        },
+        "update_rate": {
+          "type": "number",
+          "description": "Rate of the main timer [Hz]",
+          "default": 10.0,
+          "exclusiveMinimum": 0.0
+        }
+      },
+      "required": ["max_deceleration", "update_rate"],
+      "additionalProperties": false
+    }
+  },
+  "properties": {
+    "/**": {
+      "type": "object",
+      "properties": {
+        "ros__parameters": {
+          "$ref": "#/definitions/my_package"
+        }
+      },
+      "required": ["ros__parameters"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["/**"],
+  "additionalProperties": false
+}
